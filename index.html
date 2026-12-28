@@ -1,6 +1,1233 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="vi">
-  <head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mâm Xoay Chốt Hạ</title></head>
-  <body><div id="app"></div><script type="module" src="/src/main.ts"></script></body>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>LOOPBACK — viết lỗ hổng cho bộ chấm điểm</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Arial Rounded MT Bold","Hiragino Maru Gothic ProN",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:
+      radial-gradient(1200px 600px at 50% -10%, #4a3421 0%, transparent 60%),
+      radial-gradient(900px 500px at 85% 110%, #2c2118 0%, transparent 55%),
+      linear-gradient(180deg,#241a12 0%,#1a120c 55%,#120c08 100%);
+    color:#f3e6d3; min-height:100vh; overflow-x:hidden;
+    user-select:none; -webkit-user-select:none;
+  }
+  #app{max-width:980px;margin:0 auto;padding:10px 12px 28px}
+  /* ---------- top bar ---------- */
+  #topbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  #logo{font-size:clamp(22px,4.5vw,34px);font-weight:900;letter-spacing:2px;color:#ffb84d;
+    text-shadow:0 2px 0 #7a4a12,0 4px 14px rgba(255,160,40,.35)}
+  #logo .loop{color:#ffe9c4}
+  .spacer{flex:1}
+  .iconbtn{background:linear-gradient(180deg,#4a3826,#33251a);color:#ffe9c4;border:2px solid #6b4e2e;
+    border-radius:12px;padding:7px 12px;font:inherit;font-weight:800;cursor:pointer;font-size:15px;
+    box-shadow:0 3px 0 #1c120a}
+  .iconbtn:active{transform:translateY(2px);box-shadow:0 1px 0 #1c120a}
+  /* ---------- score theatre ---------- */
+  #theatre{display:flex;align-items:stretch;justify-content:center;gap:8px;margin:12px 0 6px;flex-wrap:wrap}
+  .tbox{border-radius:16px;padding:8px 18px 10px;text-align:center;min-width:118px;
+    border:3px solid rgba(0,0,0,.45);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 5px 0 rgba(0,0,0,.4)}
+  .tbox .tlabel{font-size:12px;font-weight:900;letter-spacing:3px;opacity:.92}
+  .tbox .tval{font-size:clamp(30px,6vw,46px);font-weight:900;line-height:1.05;font-variant-numeric:tabular-nums}
+  #baseBox{background:linear-gradient(180deg,#3d8bdb,#1f5fa8);color:#eaf4ff}
+  #multBox{background:linear-gradient(180deg,#e05548,#a92c22);color:#ffecea}
+  #scoreBox{background:linear-gradient(180deg,#3a2c1c,#241a10);color:#ffd873;border-color:#8a6428;min-width:150px}
+  .top-sym{align-self:center;font-size:clamp(24px,5vw,38px);font-weight:900;color:#c9a468}
+  .pop{animation:pop .28s ease}
+  @keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.14)}100%{transform:scale(1)}}
+  /* ---------- meta strip ---------- */
+  #meta{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;margin:6px 0 2px;font-weight:800}
+  .pill{background:rgba(255,220,170,.09);border:2px solid rgba(255,190,110,.28);border-radius:999px;
+    padding:4px 14px;font-size:15px;color:#ffe3b8}
+  .pill b{color:#fff}
+  #progressWrap{height:14px;background:#140d08;border:2px solid #5a4023;border-radius:999px;overflow:hidden;margin:6px 2px 0}
+  #progressBar{height:100%;width:0%;background:linear-gradient(90deg,#e08a2e,#ffd873);transition:width .6s ease;border-radius:999px}
+  /* ---------- ticks ---------- */
+  #ticksRow{display:flex;gap:5px;justify-content:center;align-items:center;margin:10px 0 2px;min-height:20px}
+  #ticksRow .tlab{font-size:12px;font-weight:900;letter-spacing:2px;color:#c9a468;margin-right:4px}
+  .tick{width:15px;height:15px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3d0,#ffb84d 55%,#b96f14);
+    box-shadow:0 0 9px rgba(255,180,70,.85);border:2px solid #6b4a1c;transition:all .15s}
+  .tick.off{background:#2a1e13;box-shadow:none;border-color:#453219}
+  /* ---------- banner ---------- */
+  #banner{margin:10px auto 4px;max-width:820px;text-align:center;font-size:clamp(16px,3.4vw,21px);
+    font-weight:800;color:#ffe9c4;min-height:28px;line-height:1.35}
+  #banner .sub{display:block;font-size:14px;color:#d8b98a;font-weight:700;margin-top:2px}
+  #banner button{margin-left:10px}
+  /* ---------- modules ---------- */
+  #modulesRow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0 0;min-height:8px}
+  .module{background:linear-gradient(180deg,#51381f,#38260f);border:2px solid #c98f3d;border-radius:14px;
+    padding:6px 12px;text-align:center;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.45);min-width:104px}
+  .module .mglyph{font-size:22px;font-weight:900;color:#ffd873;line-height:1}
+  .module .mname{font-size:11px;font-weight:900;letter-spacing:1px;color:#ffe9c4;margin-top:2px}
+  .module.empty{border-style:dashed;border-color:rgba(255,190,110,.25);background:rgba(255,220,170,.04);cursor:default;box-shadow:none}
+  .module.empty .mglyph{color:rgba(255,220,170,.25)}
+  .module.empty .mname{color:rgba(255,220,170,.35)}
+  /* ---------- rail ---------- */
+  #railWrap{position:relative;margin-top:6px;padding:74px 8px 14px;border-radius:22px;
+    background:
+      repeating-linear-gradient(90deg,rgba(255,255,255,.018) 0 3px,transparent 3px 6px),
+      linear-gradient(180deg,#4d4238 0%,#38302a 45%,#282119 100%);
+    border:3px solid #171008;
+    box-shadow:inset 0 2px 0 rgba(255,235,200,.22),inset 0 -10px 24px rgba(0,0,0,.55),0 10px 26px rgba(0,0,0,.5)}
+  #railWrap::before{content:"";position:absolute;left:14px;right:14px;top:96px;height:5px;border-radius:3px;
+    background:linear-gradient(90deg,#8a5a24,#e0a24e,#8a5a24);opacity:.55}
+  #cables{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+  #cables path{fill:none;stroke:#ff9d2e;stroke-width:4;stroke-linecap:round;opacity:.85;
+    filter:drop-shadow(0 0 6px rgba(255,150,40,.8))}
+  #cables path.fired{stroke:#ffe08a;stroke-width:7;opacity:1}
+  #head{position:absolute;top:52px;width:0;height:0;left:60px;transition:left .13s ease;pointer-events:none;z-index:5}
+  #head .beam{position:absolute;left:-3px;top:16px;width:6px;height:44px;border-radius:3px;
+    background:linear-gradient(180deg,rgba(255,230,160,.95),rgba(255,170,60,0))}
+  #head .eye{position:absolute;left:-15px;top:-14px;width:30px;height:30px;border-radius:50%;
+    background:radial-gradient(circle at 40% 38%,#fffbe8,#ffd873 45%,#e08a2e 78%,#9a5c14);
+    border:3px solid #5a3c14;box-shadow:0 0 22px 6px rgba(255,190,80,.75)}
+  #head.hidden{display:none}
+  #rail{display:flex;gap:8px;position:relative;z-index:2}
+  .slot{flex:1 1 0;min-width:0;aspect-ratio:3/3.9;border-radius:16px;position:relative;
+    background:linear-gradient(180deg,#1d1712,#14100c);border:3px dashed rgba(255,205,140,.30);
+    display:flex;align-items:center;justify-content:center;touch-action:none}
+  .slot.dropok{border-color:#ffd873;background:rgba(255,200,90,.14)}
+  .slot.burnt{border:3px solid #000;background:radial-gradient(circle at 50% 45%,#3a2415,#120b06 70%)}
+  .slot.burnt::after{content:"✕ CHÁY";color:#ff8a5c;font-weight:900;font-size:clamp(11px,2.4vw,16px);letter-spacing:1px}
+  .slotnum{position:absolute;bottom:3px;right:7px;font-size:11px;font-weight:900;color:rgba(255,220,170,.4)}
+  /* ---------- chips ---------- */
+  .chip{width:100%;height:100%;border-radius:14px;cursor:grab;position:relative;touch-action:none;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 2px;
+    border:3px solid rgba(0,0,0,.5);color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35);
+    box-shadow:inset 0 3px 0 rgba(255,255,255,.4),inset 0 -8px 14px rgba(0,0,0,.28),0 5px 0 rgba(0,0,0,.45);
+    transition:filter .15s,transform .12s}
+  .chip:active{cursor:grabbing}
+  .chip .glyph{font-size:clamp(24px,5.6vw,44px);font-weight:900;line-height:1;letter-spacing:-1px}
+  .chip .clabel{font-size:clamp(8px,1.8vw,11px);font-weight:900;letter-spacing:1.5px;opacity:.95}
+  .chip .pips{display:flex;gap:4px;margin-top:4px;min-height:13px}
+  .pip{width:13px;height:13px;border-radius:50%;border:2px solid rgba(0,0,0,.55);
+    background:radial-gradient(circle at 35% 35%,#fffbe8,#ffe08a 55%,#d99a2e);box-shadow:0 0 8px rgba(255,220,130,.9)}
+  .pip.off{background:#241a10;box-shadow:none}
+  .pip.extra{background:radial-gradient(circle at 35% 35%,#eaffea,#8aff9a 55%,#2e9a44);box-shadow:0 0 8px rgba(120,255,150,.9)}
+  .chip.dead{filter:grayscale(.9) brightness(.45)}
+  .chip.selected{outline:4px solid #ffd873;outline-offset:2px;transform:translateY(-5px)}
+  .chip.flash{animation:chipflash .3s ease}
+  @keyframes chipflash{0%{transform:scale(1)}35%{transform:scale(1.16) rotate(-2deg)}100%{transform:scale(1)}}
+  .chip.shake{animation:shake .3s ease}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+  .c-plus8{background:linear-gradient(180deg,#5aa7e8,#2f6fb8)}
+  .c-plus15{background:linear-gradient(180deg,#3d8bdb,#1c57a0)}
+  .c-plus30{background:linear-gradient(180deg,#2b5fd9,#173a8f)}
+  .c-plus2{background:linear-gradient(180deg,#e8604f,#b03226)}
+  .c-plus4{background:linear-gradient(180deg,#d93a5e,#8f1c3c)}
+  .c-x2{background:linear-gradient(180deg,#9a5ce0,#5e2ea6)}
+  .c-x3{background:linear-gradient(180deg,#e8b93d,#a87414);color:#3a2a05;text-shadow:0 1px 0 rgba(255,255,255,.5)}
+  .c-copy{background:linear-gradient(180deg,#2ec4b6,#14857a)}
+  .c-recharge{background:linear-gradient(180deg,#57c24e,#2c7d28)}
+  .c-jump2{background:linear-gradient(180deg,#f08a2e,#b85c10)}
+  .c-jump3{background:linear-gradient(180deg,#e05e2e,#96350e)}
+  .c-gold{background:linear-gradient(180deg,#f5c542,#b8860b);color:#3a2a05;text-shadow:0 1px 0 rgba(255,255,255,.5)}
+  .c-vamp{background:linear-gradient(180deg,#5e2ea6,#2a1450)}
+  .c-clock{background:linear-gradient(180deg,#e8e3d8,#a89f8d);color:#33302a;text-shadow:0 1px 0 rgba(255,255,255,.6)}
+  .c-cond{background:linear-gradient(180deg,#3d8bdb 0%,#3d8bdb 49%,#9a5ce0 51%,#9a5ce0 100%)}
+  .chip .glyph.long{font-size:clamp(17px,4vw,30px)}
+  #chipInfo{min-height:24px;text-align:center;font-weight:800;color:#ffe3b8;font-size:15px;margin:8px 4px 0}
+  #chipInfo .ci-glyph{color:#ffd873;font-size:19px}
+  .chip.ed-foil{border-color:#e8f0f8;box-shadow:inset 0 3px 0 rgba(255,255,255,.85),inset 0 -8px 14px rgba(0,0,0,.28),0 0 14px rgba(200,225,255,.75),0 5px 0 rgba(0,0,0,.45)}
+  .chip.ed-holo{border-color:#ff8ad4;box-shadow:inset 0 3px 0 rgba(255,255,255,.6),0 0 16px rgba(255,120,220,.8),0 5px 0 rgba(0,0,0,.45)}
+  .chip.ed-gild{border-color:#ffd700;box-shadow:inset 0 3px 0 rgba(255,255,255,.7),0 0 16px rgba(255,205,40,.85),0 5px 0 rgba(0,0,0,.45)}
+  .chip .edtag{position:absolute;top:3px;right:6px;font-size:13px;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+  .ghost{position:fixed;z-index:60;pointer-events:none;opacity:.92;transform:rotate(-3deg) scale(1.05)}
+  /* ---------- bench & controls ---------- */
+  #benchLabel{text-align:center;font-weight:900;letter-spacing:2px;color:#c9a468;font-size:13px;margin:16px 0 6px}
+  #bench{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;min-height:96px;padding:10px;border-radius:18px;
+    background:rgba(255,220,170,.05);border:2px dashed rgba(255,190,110,.22)}
+  #bench.dropok{border-color:#ffd873;background:rgba(255,200,90,.1)}
+  #bench .chip{width:clamp(72px,15vw,104px);height:clamp(92px,19vw,132px)}
+  #controls{display:flex;gap:12px;justify-content:center;align-items:center;margin:18px 0 4px;flex-wrap:wrap}
+  #runBtn{font:inherit;font-size:clamp(24px,5vw,34px);font-weight:900;letter-spacing:3px;color:#2c1c05;
+    background:linear-gradient(180deg,#ffd873,#f0a832);border:3px solid #7a5210;border-radius:20px;
+    padding:14px 52px;cursor:pointer;box-shadow:0 7px 0 #6b470c,0 14px 30px rgba(240,168,50,.35)}
+  #runBtn:active{transform:translateY(4px);box-shadow:0 3px 0 #6b470c}
+  #runBtn:disabled{filter:grayscale(.7) brightness(.6);cursor:default;transform:none}
+  #runBtn.pulse{animation:pulse 1s ease-in-out infinite}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+  .bigbtn{font:inherit;font-size:17px;font-weight:900;color:#ffe9c4;background:linear-gradient(180deg,#5a4230,#3d2b1c);
+    border:3px solid #7a5c38;border-radius:16px;padding:12px 22px;cursor:pointer;box-shadow:0 5px 0 #1c120a}
+  .bigbtn:active{transform:translateY(3px);box-shadow:0 2px 0 #1c120a}
+  .bigbtn:disabled{filter:grayscale(.8) brightness(.55);cursor:default}
+  /* ---------- popups / particles ---------- */
+  .popup{position:absolute;z-index:20;font-weight:900;font-size:clamp(20px,4.6vw,32px);color:#fff;
+    text-shadow:0 2px 0 rgba(0,0,0,.6),0 0 14px rgba(255,200,90,.8);pointer-events:none;white-space:nowrap;
+    transform:translate(-50%,0)}
+  .spark{position:absolute;z-index:19;width:7px;height:7px;border-radius:50%;pointer-events:none;
+    background:radial-gradient(circle,#fffbe8,#ffb84d);box-shadow:0 0 8px rgba(255,190,80,.95)}
+  .confetti{position:fixed;z-index:80;width:10px;height:15px;pointer-events:none;border-radius:2px}
+  /* ---------- panel / shop ---------- */
+  #panelWrap{position:fixed;inset:0;background:rgba(10,6,3,.72);display:none;align-items:center;justify-content:center;z-index:50;padding:12px}
+  #panelWrap.show{display:flex}
+  #panel{background:linear-gradient(180deg,#3a2b1c,#271b10);border:3px solid #8a6428;border-radius:24px;
+    max-width:860px;width:100%;max-height:92vh;overflow-y:auto;padding:22px 22px 26px;text-align:center;
+    box-shadow:0 24px 60px rgba(0,0,0,.7)}
+  #panel h2{margin:2px 0 6px;font-size:clamp(24px,5vw,36px);color:#ffd873;letter-spacing:1px}
+  #panel .sub2{color:#e8cf9f;font-weight:700;margin-bottom:12px;line-height:1.45}
+  .bigscore{font-size:clamp(44px,10vw,76px);font-weight:900;color:#ffd873;line-height:1.05;
+    text-shadow:0 4px 0 rgba(0,0,0,.4),0 0 30px rgba(255,190,80,.45)}
+  .shopgrid{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:12px 0}
+  .offer{background:rgba(255,220,170,.07);border:2px solid rgba(255,190,110,.3);border-radius:18px;padding:12px;width:150px}
+  .offer .chip{width:104px;height:132px;margin:0 auto;cursor:default}
+  .offer .price{font-weight:900;color:#ffd873;font-size:19px;margin:8px 0 6px}
+  .offer .desc{font-size:13px;color:#e8cf9f;font-weight:700;line-height:1.35;min-height:34px}
+  .buybtn{font:inherit;font-weight:900;background:linear-gradient(180deg,#ffd873,#f0a832);color:#2c1c05;
+    border:2px solid #7a5210;border-radius:12px;padding:8px 18px;cursor:pointer;box-shadow:0 4px 0 #6b470c}
+  .buybtn:disabled{filter:grayscale(.85) brightness(.55);cursor:default}
+  .sold{color:#9a8a70;font-weight:900;padding:8px 0}
+  .decklist{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:10px 0}
+  .deckchip{border-radius:10px;padding:6px 9px;font-weight:900;color:#fff;border:2px solid rgba(0,0,0,.45);
+    font-size:16px;cursor:default;text-shadow:0 1px 0 rgba(0,0,0,.4)}
+  .deckchip small{display:block;font-size:10px;letter-spacing:1px}
+  .deckchip.pickable{cursor:pointer;outline:3px solid transparent}
+  .deckchip.pickable:hover{outline-color:#ffd873}
+  .legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;text-align:left;margin:14px 0}
+  .legend .li{background:rgba(255,220,170,.06);border-radius:14px;padding:10px 12px;font-weight:700;color:#f3e6d3;font-size:14px;line-height:1.4}
+  .legend .lg{font-size:26px;font-weight:900}
+  .panelbtns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+  @media (max-width:560px){
+    #rail{gap:5px} #bench{gap:6px} .tbox{min-width:96px;padding:6px 10px 8px}
+    #runBtn{padding:13px 38px}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <div id="logo"><span class="loop">LOOP</span>BACK</div>
+    <div class="spacer"></div>
+    <button class="iconbtn" id="deckBtn" title="Bộ bài">🂡 Bộ bài</button>
+    <button class="iconbtn" id="muteBtn" title="Âm thanh">🔊</button>
+    <button class="iconbtn" id="helpBtn" title="Cách chơi">?</button>
+    <button class="iconbtn" id="restartBtn" title="Ván mới">↺ Ván mới</button>
+  </div>
+
+  <div id="theatre">
+    <div class="tbox" id="baseBox"><div class="tlabel">CỘNG</div><div class="tval" id="baseVal">10</div></div>
+    <div class="top-sym">×</div>
+    <div class="tbox" id="multBox"><div class="tlabel">NHÂN</div><div class="tval" id="multVal">1</div></div>
+    <div class="top-sym">=</div>
+    <div class="tbox" id="scoreBox"><div class="tlabel">ĐIỂM</div><div class="tval" id="scoreVal">—</div></div>
+  </div>
+
+  <div id="meta"></div>
+  <div id="progressWrap"><div id="progressBar"></div></div>
+  <div id="ticksRow"></div>
+  <div id="banner"></div>
+  <div id="modulesRow"></div>
+
+  <div id="railWrap">
+    <svg id="cables"></svg>
+    <div id="head" class="hidden"><div class="eye"></div><div class="beam"></div></div>
+    <div id="rail"></div>
+  </div>
+
+  <div id="chipInfo"></div>
+  <div id="benchLabel">TAY BÀI — KÉO CHIP LÊN RAY (hoặc chạm chip rồi chạm khe)</div>
+  <div id="bench" data-zone="bench" data-idx="999"></div>
+
+  <div id="controls">
+    <button class="bigbtn" id="redrawBtn">🔀 Đổi tay</button>
+    <button id="runBtn">▶ RUN</button>
+  </div>
+</div>
+
+<div id="panelWrap"><div id="panel"></div></div>
+
+<script>
+"use strict";
+/* ================= DỮ LIỆU CHIP ================= */
+const CHIP_TYPES = {
+  plus8:   {glyph:"+8",  label:"CỘNG",     kind:"base", val:8,  pips:3, price:3, desc:"+8 CỘNG · 3● đèn, bền bỉ"},
+  plus15:  {glyph:"+15", label:"CỘNG",     kind:"base", val:15, pips:2, price:4, desc:"+15 CỘNG"},
+  plus30:  {glyph:"+30", label:"CỘNG",     kind:"base", val:30, pips:2, price:6, desc:"+30 CỘNG, hiếm"},
+  plus2:   {glyph:"+2",  label:"NHÂN +",     kind:"multAdd", val:2, pips:2, price:4, desc:"+2 NHÂN"},
+  plus4:   {glyph:"+4",  label:"NHÂN +",     kind:"multAdd", val:4, pips:2, price:6, desc:"+4 NHÂN"},
+  x2:      {glyph:"×2",  label:"NHÂN ×",     kind:"multMul", val:2, pips:2, price:7, desc:"NHÂN ×2"},
+  x3:      {glyph:"×3",  label:"NHÂN ×",     kind:"multMul", val:3, pips:1, price:9, desc:"NHÂN ×3 · chỉ 1● đèn"},
+  copy:    {glyph:"≡◀",  label:"COPY TRÁI", kind:"copy",    pips:2, price:6, desc:"Kích hoạt lại hiệu ứng của chip ngay bên TRÁI, miễn phí — kể cả khi chip đó đã cháy hết đèn"},
+  recharge:{glyph:"↻+1●",label:"◀ NẠP ĐÈN ▶",kind:"recharge",pips:2, price:5, desc:"Nạp +1● ĐÈN cho 2 chip kề bên trái-phải (trừ ↻ khác). Đèn = số lần chip còn kích hoạt được."},
+  jump2:   {glyph:"←2",  label:"LÙI 2 KHE", kind:"jump", dist:2, pips:2, price:6, desc:"Đá Đầu Đọc lùi 2 khe"},
+  jump3:   {glyph:"←3",  label:"LÙI 3 KHE", kind:"jump", dist:3, pips:2, price:8, desc:"Đá Đầu Đọc lùi 3 khe"},
+  gold:    {glyph:"+10🪙",label:"CỘNG + TIỀN",     kind:"gold", val:10, pips:2, price:6, desc:"+10 CỘNG và +🪙1 mỗi lần kích hoạt (tối đa 🪙5/lượt)"},
+  vamp:    {glyph:"×3🦇", label:"HÚT ĐÈN KỀ",  kind:"vamp", val:3,  pips:2, price:9, desc:"NHÂN ×3 nhưng hút 1● của 2 chip sát cạnh"},
+  clock:   {glyph:"+3⏱",  label:"THÊM NHỊP",kind:"clock",val:3,  pips:1, price:8, desc:"+10 CỘNG và +3 nhịp cho lượt này · chỉ 1●"},
+  cond:    {glyph:"?×2",  label:"CỘNG≥50→×2",kind:"cond",        pips:2, price:7, desc:"Nếu CỘNG đã ≥ 50: NHÂN ×2. Chưa đủ: +20 CỘNG."},
+};
+const EDITIONS = {
+  foil:{name:"BẠC",      tag:"✦BẠC",  price:2, desc:"Mỗi lần kích hoạt: +10 CỘNG"},
+  holo:{name:"CẦU VỒNG", tag:"🌈",     price:3, desc:"Mỗi lần kích hoạt: +2 NHÂN"},
+  gild:{name:"MẠ VÀNG",  tag:"✨",     price:2, desc:"Mỗi lần kích hoạt: +🪙1 (trần 🪙5/lượt)"},
+};
+const MODULES = {
+  wrap:     {glyph:"⤾",    name:"TRÀN VÒNG",  en:"STACK WRAP",     price:6, desc:"← nhảy lọt qua mép trái → cuốn vòng sang khe cuối, ×3 NHÂN và +1● cho chip khe cuối."},
+  race:     {glyph:"✦",    name:"NỔ CUỐI",    en:"RACE CONDITION", price:7, desc:"Chip ĐẦU TIÊN cháy hết đèn trong lượt sẽ kích hoạt thêm 1 lần (×2 thành ×4!). Canh chip nào nổ!"},
+  cache:    {glyph:"▦",    name:"ĐỆM NHỚ",    en:"CACHE HIT",      price:7, desc:"Kích hoạt cùng một loại liên tiếp: +10×chuỗi CỘNG và +chuỗi NHÂN."},
+  overclock:{glyph:"⚡",   name:"ÉP XUNG",    en:"OVERCLOCK",      price:12, desc:"Mỗi lần chạm đốt 2● nhưng kích hoạt 2 lần (≡ mượn hiệu ứng thì không nhân đôi)."},
+  if100:    {glyph:"≥50",  name:"NẾU ≥50",    en:"IF ≥ 50",        price:6, desc:"Khi CỘNG ≥ 50, chip nhảy không tốn nhịp và +10 CỘNG."},
+};
+const TARGETS = [800, 2500, 5000, 15000, 22000, 45000, 700000, 1400000, 2800000];
+const BOSS_TYPES = [
+  {kind:"ticks",    name:"👹 SẾP: CẮT NHỊP", desc:"Chỉ 10 nhịp mỗi lượt thay vì 14. Vòng lặp dài sẽ bị cắt cụt!"},
+  {kind:"burnt",    name:"👹 SẾP: KHE CHÁY", desc:"Khe 4 bị chập cháy, không đặt chip được. Sợi dây nhảy của bạn bị cắt đôi!"},
+  {kind:"jumpburn", name:"👹 SẾP: NHẢY ĐẮT", desc:"Mỗi cú nhảy lùi đốt 2● thay vì 1●. Nuôi vòng lặp cho khéo!"},
+];
+function bossFor(st){ return st % 3 === 0 ? BOSS_TYPES[(st/3 - 1) % 3] : null; }
+function targetFor(st){
+  return st <= 9 ? TARGETS[st-1]
+    : Math.round(2800000 * Math.pow(2.3, st - 9) / 1000) * 1000;
+}
+function slotsForStage(st){ return st<=2 ? 6 : (st<=6 ? 7 : 8); }
+function ticksForStage(st){ const b = bossFor(st); return b && b.kind === "ticks" ? 10 : 14; }
+
+/* ================= SIM (thuần, không DOM — dùng cho test) =================
+   Luật:
+   - Đầu Đọc đi trái→phải. Khe trống / chip 0●: lướt qua, không tốn nhịp.
+   - Mỗi lần kích hoạt tốn 1 nhịp (kể cả nhảy), đốt 1● (ÉP XUNG / sếp cuối: 2●).
+   - ↻: +1● cho chip sát cạnh hai bên (kể cả chip đã cháy → hồi sinh),
+     nhưng KHÔNG bao giờ nạp cho ↻ khác. Trần 5●.
+   - ≡: kích hoạt lại hiệu ứng của chip ngay bên trái, miễn phí, không đốt
+     đèn của chip đó, kể cả khi chip đó đã 0● (kích hoạt xác chết).
+     ≡ nối tiếp ≡ thì lần ngược sang trái tới chip không-phải-≡ đầu tiên;
+     gặp khe trống thì xịt. Copy chip nhảy = nhảy tính từ vị trí của ≡.
+     Copy ↻ = nạp cho hàng xóm của ≡ (trừ ↻).
+   - ←N: Đầu Đọc lùi N khe tính từ khe của chip nhảy. Lọt mép trái: kẹt ở
+     khe 1, hoặc nếu có TRÀN VÒNG thì cuốn sang khe cuối + ×2 NHÂN.
+   - NỔ CUỐI: cú đốt đèn cuối kích hoạt thêm 1 lần (×2 → ×4), 1 lần/chip/lượt.
+   - ÉP XUNG: đốt 2●, kích hoạt 2 lần; không áp cho hiệu ứng mượn của ≡.
+   - ĐỆM NHỚ: cùng loại hiệu ứng liên tiếp → +10×(số lần liên tiếp trước) CỘNG.
+   - NẾU >100: CỘNG ≥100 thì kích hoạt nhảy tốn 0 nhịp.
+   - Chạy kết thúc khi Đầu Đọc qua khe cuối hoặc hết nhịp.               */
+/*SIM_START*/
+function simulate(railIn, opts){
+  opts = opts || {};
+  let ticksBudget = opts.ticks != null ? opts.ticks : 14;
+  let moneyEarned = 0;
+  const mods = opts.modules || [];
+  const has = id => mods.indexOf(id) >= 0;
+  const n = railIn.length;
+  const rail = railIn.map(c => c ? {type:c.type, ed:c.ed || null} : null);
+  const pips = railIn.map(c => c ? c.pips : 0);
+  let base = 10, mult = 1, ticksUsed = 0, pos = 0;
+  let lastEff = null, streak = 0;
+  let raced = false; // NỔ CUỐI: đúng 1 vụ nổ mỗi lượt — xếp sao cho chip đáng nhất cháy trước
+  const events = [];
+  function resolveCopy(i){
+    let j = i - 1;
+    while (j >= 0 && rail[j] && rail[j].type === "copy") j--;
+    if (j < 0 || !rail[j]) return null;
+    return rail[j].type;
+  }
+  let guard = 0;
+  while (pos >= 0 && pos < n && ticksUsed < ticksBudget && guard++ < 400){
+    const chip = rail[pos];
+    if (!chip || pips[pos] <= 0){
+      if(!opts.fast) events.push({skip:true, slot:pos, base:base, mult:mult, pips:pips.slice(), ticksUsed:ticksUsed});
+      pos++; continue;
+    }
+    const effType = chip.type === "copy" ? resolveCopy(pos) : chip.type;
+    const def = effType ? CHIP_TYPES[effType] : null;
+    const isJump = !!(def && def.kind === "jump");
+    const cost = (isJump && has("if100") && base >= 50) ? 0 : 1;
+    ticksUsed += cost;
+    let burn = has("overclock") ? 2 : 1;
+    if (opts.bossJumpBurn && isJump) burn = Math.max(burn, 2);
+    const burnsLast = pips[pos] <= burn;
+    pips[pos] = Math.max(0, pips[pos] - burn);
+    // ÉP XUNG chỉ nhân đôi hiệu ứng của chính chip, không nhân đôi hiệu ứng mượn của ≡
+    let repeat = (has("overclock") && chip.type !== "copy") ? 2 : 1;
+    if (has("race") && burnsLast && !raced){ repeat += 1; raced = true; }
+    if (effType && effType === lastEff) streak++; else streak = 0;
+    lastEff = effType;
+    let cacheBonus = 0;
+    if (has("cache") && streak > 0){ cacheBonus = 10 * streak; base += cacheBonus; mult += streak; }
+    let dest = null, wrapped = false, popup = "";
+    if (cost === 0 && isJump) base += 10; // NẾU ≥50 thưởng thêm CỘNG
+    if (!def){
+      popup = "≡ xịt";
+    } else if (def.kind === "base"){
+      base += def.val * repeat; popup = "+" + (def.val * repeat);
+    } else if (def.kind === "multAdd"){
+      mult += def.val * repeat; popup = "+" + (def.val * repeat) + " NHÂN";
+    } else if (def.kind === "multMul"){
+      const f = Math.pow(def.val, repeat); mult *= f; popup = "×" + f;
+    } else if (def.kind === "recharge"){
+      [pos-1, pos+1].forEach(k => {
+        if (k >= 0 && k < n && rail[k] && rail[k].type !== "recharge")
+          pips[k] = Math.min(5, pips[k] + repeat);
+      });
+      popup = "↻ +" + repeat + "●";
+    } else if (def.kind === "gold"){
+      base += def.val * repeat;
+      const gain = Math.min(repeat, Math.max(0, 5 - moneyEarned));
+      moneyEarned += gain; popup = "+" + (def.val*repeat) + " 🪙+" + gain;
+    } else if (def.kind === "vamp"){
+      const f = Math.pow(def.val, repeat); mult *= f;
+      [pos-1, pos+1].forEach(k => { if (k>=0 && k<n && rail[k]) pips[k] = Math.max(0, pips[k]-repeat); });
+      popup = "×" + f + " 🦇-●";
+    } else if (def.kind === "clock"){
+      base += 10 * repeat; ticksBudget += def.val * repeat;
+      popup = "+10 ⏱+" + (def.val*repeat) + " NHỊP";
+    } else if (def.kind === "cond"){
+      if (base >= 50){ const f = Math.pow(2, repeat); mult *= f; popup = "? ×" + f; }
+      else { base += 20 * repeat; popup = "? +" + (20*repeat); }
+    } else if (def.kind === "jump"){
+      const dist = def.dist * repeat;
+      dest = pos - dist;
+      if (dest < 0){
+        if (has("wrap")){ dest = n - 1; mult *= 3; wrapped = true;
+          if (rail[n-1]) pips[n-1] = Math.min(5, pips[n-1] + 1); }
+        else dest = 0;
+      }
+      popup = "←" + dist + (wrapped ? " ⤾×3" : "");
+    }
+    if (cacheBonus) popup += "  ▦+" + cacheBonus;
+    // Edition của chính chip đang kích hoạt (≡ mượn hiệu ứng không mượn edition)
+    const ed = rail[pos].ed;
+    if (ed === "foil"){ base += 10; popup += " ✦+10"; }
+    else if (ed === "holo"){ mult += 2; popup += " 🌈+2"; }
+    else if (ed === "gild" && moneyEarned < 5){ moneyEarned++; popup += " ✨🪙+1"; }
+    if (chip.type === "copy" && def) popup = "≡ " + popup;
+    if(!opts.fast) events.push({skip:false, slot:pos, type:chip.type, effType:effType, base:base, mult:mult,
+      pips:pips.slice(), ticksUsed:ticksUsed, popup:popup, jumpTo:dest, wrapped:wrapped,
+      burntOut:pips[pos] === 0, repeat:repeat, free:cost === 0});
+    pos = (dest !== null) ? dest : pos + 1;
+  }
+  return {base:base, mult:mult, score:base * mult, ticksUsed:ticksUsed, ticksBudget:ticksBudget,
+    moneyEarned:moneyEarned, events:events, pips:pips};
+}
+/*SIM_END*/
+const VOUCHERS = {
+  vticks: {glyph:"⏱+2", name:"THÊM NHỊP", price:6,  desc:"+2 nhịp mỗi lượt, vĩnh viễn"},
+  vredraw:{glyph:"🔀+1", name:"ĐỔI TAY+",  price:8,  desc:"+1 lần đổi tay mỗi lượt, vĩnh viễn"},
+  vhand:  {glyph:"🂡+1", name:"BỐC THÊM",  price:9,  desc:"Bốc thêm 1 chip mỗi tay, vĩnh viễn"},
+  vrun:   {glyph:"▶+1",  name:"THÊM LƯỢT", price:14, desc:"+1 lượt mỗi màn, vĩnh viễn"},
+};
+/* ================= TRẠNG THÁI ================= */
+let uidSeq = 1;
+const mkChip = (type, pipsMax, ed) => ({uid: uidSeq++, type:type, ed: ed || null,
+  pipsMax: pipsMax != null ? pipsMax : CHIP_TYPES[type].pips,
+  pips: pipsMax != null ? pipsMax : CHIP_TYPES[type].pips});
+const S = {
+  mode:"tutorial", beat:1, stage:1, money:0, runsLeft:3, stageScore:0,
+  deck:[], modules:[], rail:[], bench:[], selected:null, running:false,
+  redraws:1, panelOpen:false, shop:null, shopMode:null, muted:false,
+  vouchers:[], endless:false,
+  totalScore:0, firstShop:true,
+};
+try { S.muted = localStorage.getItem("loopback_muted") === "1"; } catch(e){}
+const $ = id => document.getElementById(id);
+const fmt = n => {
+  n = Math.round(n);
+  if (n >= 1e10) return (n/1e9).toFixed(2).replace(".", ",") + " tỷ";
+  if (n >= 1e7) return (n/1e6).toFixed(2).replace(".", ",") + " tr";
+  return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+};
+const shuffle = a => { for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function slotsNow(){ return S.mode === "tutorial" ? 6 : slotsForStage(S.stage); }
+function ticksNow(){
+  if (S.mode === "tutorial") return 14;
+  return ticksForStage(S.stage) + (S.vouchers.indexOf("vticks") >= 0 ? 2 : 0);
+}
+function runsPerStage(){ return 3 + (S.vouchers.indexOf("vrun") >= 0 ? 1 : 0); }
+function drawCount(){ return slotsNow() + 2 + (S.vouchers.indexOf("vhand") >= 0 ? 1 : 0); }
+function burntSlot(){ const b = bossFor(S.stage); return (S.mode === "game" && b && b.kind === "burnt") ? 3 : -1; }
+
+/* ================= ÂM THANH (Web Audio, tự sinh) ================= */
+let AC = null;
+function audio(){ if (!AC){ try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} }
+  if (AC && AC.state === "suspended") AC.resume(); return AC; }
+function tone(freq, dur, type, vol, slideTo){
+  if (S.muted) return; const ac = audio(); if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || "square"; o.frequency.setValueAtTime(freq, ac.currentTime);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, ac.currentTime + dur);
+  g.gain.setValueAtTime(vol || 0.06, ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+  o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
+}
+const sfx = {
+  tick: i => tone(320 * Math.pow(2, i/9), 0.09, "square", 0.05),
+  jump: () => tone(900, 0.22, "sawtooth", 0.045, 240),
+  recharge: () => { tone(660,0.1,"sine",0.07); setTimeout(()=>tone(990,0.14,"sine",0.07),70); },
+  burn: () => tone(180, 0.16, "sawtooth", 0.05, 60),
+  place: () => tone(240, 0.06, "triangle", 0.08),
+  coin: () => { tone(1180,0.08,"square",0.05); setTimeout(()=>tone(1560,0.16,"square",0.05),80); },
+  fanfare: () => [523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,0.32,"triangle",0.09), i*110)),
+  sad: () => [392,330,262].forEach((f,i)=>setTimeout(()=>tone(f,0.35,"triangle",0.08), i*180)),
+};
+
+/* ================= RENDER ================= */
+function chipHTML(inst, zone, idx){
+  const d = CHIP_TYPES[inst.type];
+  let pips = "";
+  const shown = Math.max(inst.pips, inst.pipsMax);
+  for (let i=0;i<shown;i++)
+    pips += '<span class="pip' + (i < inst.pips ? (i >= inst.pipsMax ? " extra" : "") : " off") + '"></span>';
+  const sel = S.selected && S.selected.zone === zone && S.selected.idx === idx ? " selected" : "";
+  const dead = inst.pips <= 0 ? " dead" : "";
+  const ed = inst.ed ? EDITIONS[inst.ed] : null;
+  return '<div class="chip c-' + inst.type + (ed ? " ed-" + inst.ed : "") + sel + dead +
+    '" data-zone="' + zone + '" data-idx="' + idx +
+    '" data-type="' + inst.type + '" data-ed="' + (inst.ed || "") + '" title="' + d.glyph + " " +
+    d.label + " — " + d.desc + (ed ? " · " + ed.tag + " " + ed.name + ": " + ed.desc : "") +
+    '">' + (ed ? '<span class="edtag">' + ed.tag + "</span>" : "") +
+    '<div class="glyph' + (d.glyph.length > 3 ? " long" : "") + '">' + d.glyph +
+    '</div><div class="clabel">' + d.label + (ed ? " " + ed.tag : "") +
+    '</div><div class="pips">' + pips + '</div></div>';
+}
+function renderMeta(){
+  const m = $("meta");
+  if (S.mode === "tutorial"){
+    m.innerHTML = '<span class="pill">🎓 Hướng dẫn <b>' + S.beat + '/3</b></span>';
+    $("progressBar").style.width = (S.beat/3*100) + "%";
+  } else {
+    const boss = bossFor(S.stage);
+    m.innerHTML =
+      '<span class="pill">' + (boss ? "👹 " : "") + 'Màn <b>' + S.stage +
+      (S.stage <= 9 ? '/9' : ' ♾') + '</b></span>' +
+      '<span class="pill">🎯 <b>' + fmt(S.stageScore) + '</b> / ' + fmt(targetFor(S.stage)) + '</span>' +
+      '<span class="pill">▶ Còn <b>' + S.runsLeft + '</b> lượt</span>' +
+      '<span class="pill">🪙 <b>' + S.money + '</b></span>' +
+      '<span class="pill">🂡 Bộ bài <b>' + S.deck.length + '</b></span>';
+    $("progressBar").style.width = Math.min(100, S.stageScore / targetFor(S.stage) * 100) + "%";
+  }
+  $("deckBtn").style.display = S.mode === "tutorial" ? "none" : "";
+  $("redrawBtn").style.display = S.mode === "tutorial" ? "none" : "";
+  $("redrawBtn").textContent = "🔀 Đổi tay (" + S.redraws + ")";
+  $("redrawBtn").disabled = S.running || S.redraws <= 0;
+  $("runBtn").disabled = S.running;
+}
+function renderTicks(remaining, total){
+  total = total || ticksNow();
+  if (remaining == null) remaining = total;
+  let h = '<span class="tlab">NHỊP</span>';
+  for (let i=0;i<total;i++) h += '<span class="tick' + (i < remaining ? "" : " off") + '"></span>';
+  $("ticksRow").innerHTML = h;
+}
+function renderModules(){
+  const row = $("modulesRow");
+  if (S.mode === "tutorial" || (S.modules.length === 0 && S.stage < 2)){ row.innerHTML = ""; return; }
+  let h = "";
+  for (let i=0;i<5;i++){
+    const id = S.modules[i];
+    if (id){ const d = MODULES[id];
+      h += '<div class="module" data-module="' + id + '" title="' + d.desc + '"><div class="mglyph">' +
+        d.glyph + '</div><div class="mname">' + d.name + '</div></div>';
+    } else h += '<div class="module empty"><div class="mglyph">·</div><div class="mname">MODULE</div></div>';
+  }
+  row.innerHTML = h;
+  row.querySelectorAll("[data-module]").forEach(el => el.addEventListener("click", () => {
+    const d = MODULES[el.dataset.module];
+    setBanner(d.glyph + " " + d.name + " — " + d.desc);
+  }));
+}
+function renderRailBench(){
+  const rail = $("rail"); let h = "";
+  for (let i=0;i<S.rail.length;i++){
+    if (i === burntSlot()){ h += '<div class="slot burnt" data-zone="rail" data-idx="' + i + '"></div>'; continue; }
+    h += '<div class="slot" data-zone="rail" data-idx="' + i + '">' +
+      (S.rail[i] ? chipHTML(S.rail[i], "rail", i) : "") +
+      '<span class="slotnum">' + (i+1) + '</span></div>';
+  }
+  rail.innerHTML = h;
+  $("bench").innerHTML = S.bench.map((c,i) => chipHTML(c, "bench", i)).join("") ||
+    '<div style="color:#c9a468;font-weight:800;padding:34px 0">— tay bài trống —</div>';
+  requestAnimationFrame(drawCables);
+}
+function drawCables(){
+  const svg = $("cables"), wrap = $("railWrap");
+  const wr = wrap.getBoundingClientRect();
+  svg.setAttribute("viewBox", "0 0 " + wr.width + " " + wr.height);
+  let h = "";
+  const slots = $("rail").children;
+  for (let i=0;i<S.rail.length;i++){
+    const c = S.rail[i];
+    if (!c || CHIP_TYPES[c.type].kind !== "jump" || !slots[i]) continue;
+    let dest = i - CHIP_TYPES[c.type].dist;
+    if (dest < 0) dest = S.modules.indexOf("wrap") >= 0 ? S.rail.length - 1 : 0;
+    if (!slots[dest]) continue;
+    const a = slots[i].getBoundingClientRect(), b = slots[dest].getBoundingClientRect();
+    const x1 = a.left - wr.left + a.width/2, y1 = a.top - wr.top + 6;
+    const x2 = b.left - wr.left + b.width/2, y2 = b.top - wr.top + 6;
+    const lift = 34 + Math.abs(x1-x2) * 0.22;
+    h += '<path id="cable-' + i + '" d="M ' + x1 + ' ' + y1 + ' C ' + x1 + ' ' + (y1-lift) +
+      ', ' + x2 + ' ' + (y2-lift) + ', ' + x2 + ' ' + y2 + '"/>' +
+      '<circle cx="' + x2 + '" cy="' + y2 + '" r="6" fill="#ff9d2e"/>';
+  }
+  svg.innerHTML = h;
+}
+function setBanner(html){ $("banner").innerHTML = html; }
+function setTheatre(base, mult, score){
+  $("baseVal").textContent = fmt(base);
+  $("multVal").textContent = fmt(mult);
+  $("scoreVal").textContent = score == null ? "—" : fmt(score);
+}
+function popEl(id){ const el = $(id); el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
+function renderAll(){ renderMeta(); renderTicks(); renderModules(); renderRailBench(); }
+window.addEventListener("resize", drawCables);
+
+/* ================= THANH THÔNG TIN CHIP ================= */
+function showChipInfo(type, ed){
+  const d = CHIP_TYPES[type];
+  if (!d) return;
+  $("chipInfo").innerHTML = '<span class="ci-glyph">' + d.glyph + " " + d.label + "</span> — " + d.desc +
+    (ed && EDITIONS[ed] ? ' · <b>' + EDITIONS[ed].tag + " " + EDITIONS[ed].name + "</b>: " +
+      EDITIONS[ed].desc : "");
+}
+document.addEventListener("pointerover", e => {
+  const el = e.target.closest && e.target.closest(".chip[data-type]");
+  if (el) showChipInfo(el.dataset.type, el.dataset.ed);
+});
+/* ================= KÉO-THẢ + CHẠM-ĐỂ-ĐỔI ================= */
+function moveChip(from, to){
+  if (from.zone === to.zone && from.idx === to.idx) return;
+  if (to.zone === "rail" && to.idx === burntSlot()){ denyAt(to); return; }
+  const srcArr = from.zone === "rail" ? S.rail : S.bench;
+  const chip = srcArr[from.idx];
+  if (!chip) return;
+  if (to.zone === "bench" && to.idx >= S.bench.length){
+    if (from.zone === "bench") return;
+    S.rail[from.idx] = null; S.bench.push(chip);
+  } else {
+    const dstArr = to.zone === "rail" ? S.rail : S.bench;
+    const other = dstArr[to.idx];
+    dstArr[to.idx] = chip;
+    if (from.zone === "rail") S.rail[from.idx] = other || null;
+    else { if (other) S.bench[from.idx] = other; else S.bench.splice(from.idx, 1); }
+  }
+  S.selected = null; sfx.place(); renderRailBench(); renderMeta();
+}
+function denyAt(to){
+  const el = document.querySelector('.slot[data-idx="' + to.idx + '"]');
+  if (el){ el.classList.add("shake"); setTimeout(()=>el.classList.remove("shake"), 350); }
+  tone(140, 0.15, "sawtooth", 0.05);
+}
+function handleTap(zone, idx, isChip){
+  if (S.running || S.panelOpen) return;
+  if (zone === "rail" && idx === burntSlot()){ denyAt({zone:zone, idx:idx}); return; }
+  if (S.selected){
+    if (S.selected.zone === zone && S.selected.idx === idx){ S.selected = null; renderRailBench(); return; }
+    moveChip(S.selected, {zone:zone, idx:idx}); return;
+  }
+  if (isChip){ S.selected = {zone:zone, idx:idx};
+    const c = (zone === "rail" ? S.rail : S.bench)[idx];
+    if (c) showChipInfo(c.type, c.ed);
+    renderRailBench(); }
+}
+let drag = null;
+document.addEventListener("pointerdown", e => {
+  const chipEl = e.target.closest(".chip[data-zone]");
+  const slotEl = e.target.closest(".slot[data-zone], #bench");
+  if (!chipEl && !slotEl) return;
+  if (S.running || S.panelOpen) return;
+  audio();
+  drag = {x0:e.clientX, y0:e.clientY, started:false, ghost:null,
+    zone: chipEl ? chipEl.dataset.zone : slotEl.dataset.zone,
+    idx: chipEl ? +chipEl.dataset.idx : +slotEl.dataset.idx,
+    isChip: !!chipEl, el: chipEl};
+});
+document.addEventListener("pointermove", e => {
+  if (!drag || !drag.isChip) return;
+  if (!drag.started && Math.hypot(e.clientX-drag.x0, e.clientY-drag.y0) > 9){
+    drag.started = true;
+    const r = drag.el.getBoundingClientRect();
+    drag.ghost = drag.el.cloneNode(true);
+    drag.ghost.classList.add("ghost");
+    drag.ghost.style.width = r.width + "px"; drag.ghost.style.height = r.height + "px";
+    document.body.appendChild(drag.ghost);
+    drag.el.style.opacity = "0.35";
+  }
+  if (drag.started){
+    drag.ghost.style.left = (e.clientX - drag.ghost.offsetWidth/2) + "px";
+    drag.ghost.style.top = (e.clientY - drag.ghost.offsetHeight/2) + "px";
+    document.querySelectorAll(".dropok").forEach(el => el.classList.remove("dropok"));
+    const t = dropTargetAt(e.clientX, e.clientY);
+    if (t && t.el) t.el.classList.add("dropok");
+  }
+});
+document.addEventListener("pointerup", e => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  document.querySelectorAll(".dropok").forEach(el => el.classList.remove("dropok"));
+  if (d.started){
+    if (d.ghost) d.ghost.remove();
+    if (d.el) d.el.style.opacity = "";
+    const t = dropTargetAt(e.clientX, e.clientY);
+    if (t) moveChip({zone:d.zone, idx:d.idx}, t);
+    else renderRailBench();
+  } else {
+    handleTap(d.zone, d.idx, d.isChip);
+  }
+});
+function dropTargetAt(x, y){
+  const el = document.elementFromPoint(x, y);
+  if (!el) return null;
+  const chipEl = el.closest(".chip[data-zone]");
+  if (chipEl) return {zone:chipEl.dataset.zone, idx:+chipEl.dataset.idx,
+    el: chipEl.closest(".slot") || chipEl};
+  const slotEl = el.closest(".slot[data-zone]");
+  if (slotEl) return {zone:"rail", idx:+slotEl.dataset.idx, el:slotEl};
+  const bench = el.closest("#bench");
+  if (bench) return {zone:"bench", idx:999, el:bench};
+  return null;
+}
+/* ================= HIỆU ỨNG ================= */
+function slotCenter(i){
+  const wrap = $("railWrap"), slot = $("rail").children[i];
+  if (!slot) return {x:60, y:80};
+  const wr = wrap.getBoundingClientRect(), r = slot.getBoundingClientRect();
+  return {x: r.left - wr.left + r.width/2, y: r.top - wr.top, h: r.height, w: r.width};
+}
+function moveHead(i){ $("head").style.left = slotCenter(i).x + "px"; }
+function popupAt(i, text, color){
+  const c = slotCenter(i), el = document.createElement("div");
+  el.className = "popup"; el.textContent = text;
+  if (color) el.style.color = color;
+  el.style.left = c.x + "px"; el.style.top = (c.y - 14) + "px";
+  $("railWrap").appendChild(el);
+  el.animate([{transform:"translate(-50%,0) scale(.7)", opacity:0},
+              {transform:"translate(-50%,-26px) scale(1.15)", opacity:1, offset:.35},
+              {transform:"translate(-50%,-58px) scale(1)", opacity:0}],
+             {duration:820, easing:"ease-out"}).onfinish = () => el.remove();
+}
+function sparksAt(i, big){
+  const c = slotCenter(i), n = big ? 16 : 5;
+  for (let k=0;k<n;k++){
+    const el = document.createElement("div"); el.className = "spark";
+    el.style.left = c.x + "px"; el.style.top = (c.y + c.h*0.75) + "px";
+    $("railWrap").appendChild(el);
+    const ang = Math.random()*Math.PI*2, dist = (big?70:34) * (0.4+Math.random());
+    el.animate([{transform:"translate(0,0) scale(1)", opacity:1},
+                {transform:"translate(" + Math.cos(ang)*dist + "px," + (Math.sin(ang)*dist - 26) + "px) scale(.2)", opacity:0}],
+               {duration:480+Math.random()*320, easing:"ease-out"}).onfinish = () => el.remove();
+  }
+}
+function confetti(){
+  const colors = ["#ffd873","#f08a2e","#2ec4b6","#e8604f","#9a5ce0","#57c24e"];
+  for (let k=0;k<70;k++){
+    const el = document.createElement("div"); el.className = "confetti";
+    el.style.background = colors[k % colors.length];
+    el.style.left = (15 + Math.random()*70) + "vw"; el.style.top = "-20px";
+    document.body.appendChild(el);
+    el.animate([{transform:"translateY(0) rotate(0deg)", opacity:1},
+                {transform:"translateY(105vh) translateX(" + (Math.random()*160-80) + "px) rotate(" +
+                  (540+Math.random()*540) + "deg)", opacity:.85}],
+               {duration:1500+Math.random()*1300, easing:"cubic-bezier(.2,.7,.4,1)", delay:Math.random()*260})
+      .onfinish = () => el.remove();
+  }
+}
+function shakeScreen(big){
+  const a = big ? 9 : 4;
+  $("app").animate([{transform:"translate(0,0)"},{transform:"translate(-"+a+"px,"+a/2+"px)"},
+    {transform:"translate("+a+"px,-"+a/2+"px)"},{transform:"translate(-"+a/2+"px,0)"},
+    {transform:"translate(0,0)"}], {duration:340});
+}
+function animateCount(el, value){
+  const t0 = performance.now(), dur = 650;
+  function step(t){
+    const p = Math.min(1, (t-t0)/dur), e = 1-Math.pow(1-p,3);
+    el.textContent = fmt(value * e);
+    if (p < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+/* ================= CHẠY (RUN) ================= */
+async function playRun(result){
+  const head = $("head"); head.classList.remove("hidden");
+  setTheatre(10, 1, 10); renderTicks();
+  let act = 0, jumps = 0, lastEff = null, streak = 0;
+  for (const ev of result.events){
+    moveHead(ev.slot);
+    if (ev.skip){ await sleep(52); continue; }
+    S.rail.forEach((c,i) => { if (c) c.pips = ev.pips[i]; });
+    renderRailBench(); drawCables();
+    const chipEl = document.querySelector('.chip[data-zone="rail"][data-idx="' + ev.slot + '"]');
+    if (chipEl) chipEl.classList.add("flash");
+    if (ev.jumpTo !== null){
+      const cable = $("cable-" + ev.slot);
+      if (cable) cable.classList.add("fired");
+    }
+    setTheatre(ev.base, ev.mult, ev.base * ev.mult);
+    popEl("scoreBox");
+    const kind = ev.effType ? CHIP_TYPES[ev.effType].kind : null;
+    if (kind === "base") popEl("baseBox"); else if (kind) popEl("multBox");
+    popupAt(ev.slot, ev.popup, ev.wrapped ? "#ffd873" : (kind === "base" ? "#a8d4ff" : "#ffc4b8"));
+    sparksAt(ev.slot, ev.burntOut);
+    renderTicks(result.ticksBudget - ev.ticksUsed, result.ticksBudget);
+    if (ev.jumpTo !== null){ jumps++;
+      if (jumps >= 2) popupAt(ev.slot, "🔁 VÒNG ×" + jumps + "!", "#ffd873"); }
+    if (ev.effType && ev.effType === lastEff) streak++; else streak = 1;
+    lastEff = ev.effType;
+    if (streak >= 3) popupAt(ev.slot, "🔥 CHUỖI ×" + streak, "#ff9a5c");
+    if (ev.jumpTo !== null) sfx.jump();
+    else if (kind === "recharge") sfx.recharge();
+    else sfx.tick(act);
+    if (ev.burntOut) setTimeout(sfx.burn, 40);
+    let ms = Math.max(34, 260 * Math.pow(0.85, act));
+    if (result.ticksBudget - ev.ticksUsed === 1 && ev.jumpTo === null){
+      popupAt(ev.slot, "⏱ NHỊP CUỐI!", "#ffe08a"); tone(196, 0.3, "sine", 0.09);
+      ms = Math.max(ms, 420); // slow-mo nhịp cuối
+    }
+    act++;
+    await sleep(ms);
+  }
+  await sleep(240);
+  head.classList.add("hidden");
+  setTheatre(result.base, result.mult, result.score);
+  popEl("scoreBox");
+  if (result.score >= 1000) confetti();
+  if (result.score >= 5000 || result.mult >= 96) shakeScreen(result.score >= 50000);
+}
+$("runBtn").addEventListener("click", async () => {
+  if (S.running || S.panelOpen || S.awaitNext) return;
+  if (!S.rail.some(c => c)){
+    setBanner("Ray trống trơn! Kéo ít nhất 1 chip lên ray đã 😅");
+    $("railWrap").animate([{transform:"translateX(0)"},{transform:"translateX(-7px)"},
+      {transform:"translateX(7px)"},{transform:"translateX(0)"}], {duration:300});
+    return;
+  }
+  audio();
+  S.running = true; S.selected = null;
+  $("runBtn").classList.remove("pulse");
+  renderMeta(); renderRailBench();
+  S.rail.forEach(c => { if (c) c.pips = c.pipsMax; });
+  const snapshot = S.rail.map(c => c ? {type:c.type, pips:c.pipsMax, ed:c.ed} : null);
+  const boss = bossFor(S.stage);
+  const result = simulate(snapshot, {ticks:ticksNow(), modules:S.modules,
+    bossJumpBurn: S.mode === "game" && !!boss && boss.kind === "jumpburn"});
+  await playRun(result);
+  S.running = false;
+  postRun(result);
+});
+
+/* ================= PANEL ================= */
+function showPanel(html){
+  $("panel").innerHTML = html;
+  $("panelWrap").classList.add("show");
+  S.panelOpen = true; $("runBtn").disabled = true;
+}
+function closePanel(){
+  $("panelWrap").classList.remove("show");
+  S.panelOpen = false; renderMeta();
+}
+
+/* ================= HƯỚNG DẪN 3 NHỊP ================= */
+function tutBanner(html){
+  setBanner(html + ' <button class="iconbtn" id="skipTut">Bỏ qua ⏭</button>');
+  $("skipTut").addEventListener("click", finishTutorial);
+}
+function setupBeat(n){
+  S.mode = "tutorial"; S.beat = n; S.modules = []; S.awaitNext = false;
+  S.rail = [mkChip("plus15"), mkChip("plus2"), mkChip("x2"), null, null, null];
+  S.bench = []; S.selected = null;
+  setTheatre(10, 1, null);
+  if (n === 1){
+    tutBanner("Xếp chip. Bấm RUN. Gom điểm." +
+      '<span class="sub">Điểm = <b style="color:#7db9f0">CỘNG</b> × <b style="color:#ff9a8a">NHÂN</b></span>');
+    $("runBtn").classList.add("pulse");
+  } else if (n === 2){
+    S.bench = [mkChip("copy"), mkChip("recharge")];
+    tutBanner("Chip mới: <b>≡◀ COPY TRÁI</b> và <b>↻+1● NẠP ĐÈN</b> — kéo lên ray thử." +
+      '<span class="sub">●● dưới chip là ĐÈN: Đầu Đọc chạm 1 lần, cháy 1 đèn; hết đèn chip tắt. ' +
+      '↻ nạp lại +1● đèn cho 2 chip kề bên.</span>');
+  } else {
+    S.bench = [mkChip("copy"), mkChip("recharge"), mkChip("jump2")];
+    tutBanner("Chip mới: <b>←2 NHẢY LÙI</b> — sợi cáp cam là nơi nó đá Đầu Đọc về." +
+      '<span class="sub">Thử đặt ←2 ở cuối ray xem sao? 👀</span>');
+  }
+  renderAll();
+}
+function finishTutorial(){
+  try { localStorage.setItem("loopback_seen", "1"); } catch(e){}
+  startGame();
+}
+
+/* ================= VÒNG GAME ================= */
+function buildDeck(){
+  const list = ["plus15","plus15","plus15","plus8","plus8","plus30",
+    "plus2","plus2","plus2","plus4","x2","x2",
+    "copy","copy","recharge","recharge","jump2","jump2"];
+  return list.map(t => mkChip(t));
+}
+let seenTypes = {};
+try { seenTypes = JSON.parse(localStorage.getItem("loopback_seen_types") || "{}"); } catch(e){}
+function noteSeenTypes(types){
+  const fresh = types.filter(t => !seenTypes[t]);
+  types.forEach(t => seenTypes[t] = 1);
+  try { localStorage.setItem("loopback_seen_types", JSON.stringify(seenTypes)); } catch(e){}
+  return fresh;
+}
+function newHand(){
+  const n = slotsNow();
+  const drawn = shuffle(S.deck.slice()).slice(0, drawCount())
+    .map(c => mkChip(c.type, c.pipsMax, c.ed));
+  S.rail = new Array(n).fill(null);
+  S.bench = drawn; S.selected = null;
+  S.redraws = 1 + (S.vouchers.indexOf("vredraw") >= 0 ? 1 : 0); S.awaitNext = false;
+  const fresh = noteSeenTypes(drawn.map(c => c.type));
+  if (fresh.length && S.mode === "game"){
+    const d = CHIP_TYPES[fresh[0]];
+    setTimeout(() => setBanner("✨ Chip mới trong tay: <b>" + d.glyph + " " + d.label +
+      "</b> — " + d.desc), 60);
+  }
+  $("head").classList.add("hidden");
+  setTheatre(10, 1, null);
+  renderAll();
+}
+function stageBanner(){
+  const boss = bossFor(S.stage);
+  if (boss) setBanner(boss.name + '<span class="sub">' + boss.desc + "</span>");
+  else setBanner("Màn " + S.stage + " — gom <b>" + fmt(targetFor(S.stage)) +
+    "</b> điểm trong " + runsPerStage() + " lượt." +
+    '<span class="sub">Bốc ' + drawCount() + " chip, ray " + slotsNow() +
+    " khe — chọn chip nào lên ray là quyền của bạn.</span>");
+}
+function startGame(){
+  S.mode = "game"; S.stage = 1; S.money = 4; S.runsLeft = 3; S.stageScore = 0;
+  S.deck = buildDeck(); S.modules = []; S.totalScore = 0; S.firstShop = true;
+  S.vouchers = []; S.endless = false;
+  closePanel();
+  newHand(); stageBanner();
+}
+function postRun(result){
+  if (S.mode === "tutorial"){
+    S.awaitNext = true; renderMeta();
+    let msg;
+    if (S.beat === 1)
+      msg = "🎉 <b>" + fmt(result.score) + "</b> điểm! " + fmt(result.base) +
+        " CỘNG × " + fmt(result.mult) + " NHÂN.";
+    else if (S.beat === 2)
+      msg = "🎉 <b>" + fmt(result.score) + "</b> điểm! ≡◀ copy lại chip bên trái, ↻+1● nạp đèn cho 2 chip kề bên.";
+    else
+      msg = result.score >= 2000
+        ? "🤯 <b>" + fmt(result.score) + "</b> điểm! VÒNG LẶP TỰ NUÔI — bạn vừa viết lỗ hổng cho bộ chấm điểm!"
+        : "🎉 <b>" + fmt(result.score) + "</b> điểm! Xếp ≡ ↻ ←2 sát nhau ở cuối ray, vòng lặp sẽ tự nuôi nhau…";
+    setBanner(msg + ' <button class="bigbtn" id="nextBeat" style="font-size:16px;padding:9px 20px">' +
+      (S.beat < 3 ? "Tiếp →" : "Vào game thật ▶") + "</button>");
+    if (result.score >= 300) sfx.fanfare();
+    $("nextBeat").addEventListener("click", () => {
+      if (S.beat < 3) setupBeat(S.beat + 1); else finishTutorial();
+    });
+    return;
+  }
+  S.stageScore += result.score; S.totalScore += result.score; S.runsLeft--;
+  if (result.moneyEarned) S.money += result.moneyEarned;
+  renderMeta();
+  const target = targetFor(S.stage);
+  if (S.stageScore >= target){
+    const reward = 6 + 2 * S.runsLeft;
+    S.money += reward;
+    sfx.fanfare(); confetti();
+    if (S.stage === 9 && !S.endless){
+      showPanel('<h2>🏆 PHÁ ĐẢO LOOPBACK!</h2>' +
+        '<div class="sub2">Bạn ép cỗ máy chạy vượt khỏi tầm kiểm soát của người làm game.</div>' +
+        '<div class="bigscore" id="winScore">0</div>' +
+        '<div class="sub2">tổng điểm cả ván · bộ bài ' + S.deck.length + " chip · " +
+        S.modules.length + " module · còn 🪙" + S.money + "</div>" +
+        '<div class="sub2">♾ <b>Vô tận</b>: màn 10+ mục tiêu ×2,3 mỗi màn, sếp luân phiên. Sống được bao lâu?</div>' +
+        '<div class="panelbtns"><button class="bigbtn" id="endlessBtn">♾ Chơi tiếp vô tận</button>' +
+        '<button class="bigbtn" id="againBtn">↺ Ván mới</button></div>');
+      animateCount($("winScore"), S.totalScore);
+      $("againBtn").addEventListener("click", startGame);
+      $("endlessBtn").addEventListener("click", () => { S.endless = true; openShop(); });
+    } else {
+      showPanel('<h2>✅ QUA MÀN ' + S.stage + (S.stage > 9 ? " ♾" : "") + "!</h2>" +
+        '<div class="bigscore" id="clearScore">0</div>' +
+        '<div class="sub2">' + fmt(S.stageScore) + " / " + fmt(target) + " điểm · thưởng 🪙" +
+        reward + (S.runsLeft ? " (gồm +" + (2*S.runsLeft) + " vì còn " + S.runsLeft + " lượt)" : "") + "</div>" +
+        '<div class="panelbtns"><button class="bigbtn" id="toShopBtn">🔧 Vào quầy linh kiện</button></div>');
+      animateCount($("clearScore"), result.score);
+      $("toShopBtn").addEventListener("click", openShop);
+    }
+  } else if (S.runsLeft <= 0){
+    sfx.sad();
+    showPanel('<h2>💥 HẾT LƯỢT!</h2>' +
+      '<div class="bigscore">' + fmt(S.stageScore) + "</div>" +
+      '<div class="sub2">Cần ' + fmt(target) + " điểm ở màn " + S.stage +
+      " — còn thiếu " + fmt(target - S.stageScore) + ".<br>Vòng lặp ≡ ↻ ←2 là chìa khóa. Thử lại nhé!</div>" +
+      '<div class="panelbtns"><button class="bigbtn" id="retryBtn">↺ Chơi lại từ đầu</button></div>');
+    $("retryBtn").addEventListener("click", startGame);
+  } else {
+    showPanel('<h2>+' + fmt(result.score) + " điểm" +
+      (result.moneyEarned ? " · 🪙+" + result.moneyEarned : "") + "</h2>" +
+      '<div class="sub2">Đã gom <b>' + fmt(S.stageScore) + " / " + fmt(target) +
+      "</b> · còn <b>" + S.runsLeft + "</b> lượt · cần thêm " + fmt(target - S.stageScore) + " điểm.</div>" +
+      '<div class="panelbtns"><button class="bigbtn" id="nextHandBtn">▶ Tay bài tiếp</button></div>');
+    $("nextHandBtn").addEventListener("click", () => {
+      closePanel(); newHand();
+      setBanner("Còn " + S.runsLeft + " lượt — cần thêm <b>" + fmt(target - S.stageScore) + "</b> điểm.");
+    });
+  }
+}
+$("redrawBtn").addEventListener("click", () => {
+  if (S.running || S.panelOpen || S.redraws <= 0 || S.mode !== "game") return;
+  const keep = S.redraws - 1;
+  newHand(); S.redraws = keep; renderMeta();
+  setBanner("Tay bài mới! Xếp lại từ đầu.");
+});
+/* ================= QUẦY LINH KIỆN ================= */
+const SHOP_POOL = [["plus8",3],["plus15",4],["plus30",2],["plus2",4],["plus4",2],
+  ["x2",3],["x3",1],["copy",2],["recharge",2],["jump2",3],["jump3",1],
+  ["gold",2],["vamp",1],["clock",1],["cond",2]];
+function randomShopChip(){
+  const total = SHOP_POOL.reduce((s,p) => s + p[1], 0);
+  let r = Math.random() * total;
+  for (const [t,w] of SHOP_POOL){ if ((r -= w) < 0) return t; }
+  return "plus15";
+}
+function rollEdition(chance){
+  if (Math.random() >= chance) return null;
+  const ids = Object.keys(EDITIONS);
+  return ids[Math.floor(Math.random() * ids.length)];
+}
+function chipPrice(o){ return CHIP_TYPES[o.type].price + (o.ed ? EDITIONS[o.ed].price : 0); }
+function genShop(){
+  const unowned = shuffle(Object.keys(MODULES).filter(id => S.modules.indexOf(id) < 0));
+  const unownedV = shuffle(Object.keys(VOUCHERS).filter(id => S.vouchers.indexOf(id) < 0));
+  S.shop = {
+    chips: [0,1,2].map(() => ({type: randomShopChip(), ed: rollEdition(0.18), sold:false})),
+    // chọn 1 trong 2 module: module build-around cần quyền lựa chọn, không phải may rủi
+    modules: S.modules.length < 5 ? unowned.slice(0,2).map(id => ({id:id, sold:false})) : [],
+    modulePicked: false,
+    voucher: unownedV.length ? {id: unownedV[0], sold:false} : null,
+    packUsed: false,
+  };
+  S.shopMode = null;
+}
+function openShop(){ genShop(); renderShop(); }
+function deckListHTML(pickable){
+  return '<div class="decklist">' + S.deck.map((c,i) => {
+    const d = CHIP_TYPES[c.type];
+    return '<div class="deckchip c-' + c.type + (pickable ? " pickable" : "") +
+      '" data-deckidx="' + i + '" data-type="' + c.type + '" data-ed="' + (c.ed || "") +
+      '" title="' + d.glyph + " " + d.label + " — " + d.desc +
+      (c.ed ? " · " + EDITIONS[c.ed].tag + " " + EDITIONS[c.ed].desc : "") + '">' +
+      d.glyph + (c.ed ? EDITIONS[c.ed].tag : "") +
+      "<small>" + "●".repeat(c.pipsMax) + "</small></div>";
+  }).join("") + "</div>";
+}
+function renderShop(){
+  const intro = S.firstShop
+    ? '<div class="sub2">🔧 <b>Quầy linh kiện</b> — mua chip mới vào bộ bài, gắn <b>Module</b> để bẻ luật máy. ' +
+      "Màn sau mục tiêu <b>" + fmt(targetFor(S.stage + 1)) + "</b> điểm.</div>"
+    : '<div class="sub2">Màn sau: mục tiêu <b>' + fmt(targetFor(S.stage + 1)) + "</b> điểm" +
+      (bossFor(S.stage+1) ? " · " + bossFor(S.stage+1).name : "") + "</div>";
+  let h = "<h2>🔧 QUẦY LINH KIỆN</h2>" + intro +
+    '<div class="pill" style="display:inline-block">🪙 <b>' + S.money + "</b></div>" +
+    '<div class="shopgrid">';
+  S.shop.chips.forEach((o,i) => {
+    const d = CHIP_TYPES[o.type], price = chipPrice(o);
+    h += '<div class="offer">' + chipHTML(mkChip(o.type, null, o.ed), "shop", i) +
+      '<div class="desc">' + d.desc +
+      (o.ed ? "<br><b>" + EDITIONS[o.ed].tag + " " + EDITIONS[o.ed].name + "</b>: " +
+        EDITIONS[o.ed].desc : "") + "</div>" +
+      (o.sold ? '<div class="sold">ĐÃ MUA ✓</div>'
+        : '<div class="price">🪙' + price + '</div><button class="buybtn" data-buychip="' + i + '"' +
+          (S.money < price ? " disabled" : "") + ">Mua</button>") + "</div>";
+  });
+  if (S.shop.modules.length)
+    h += '<div class="sub2" style="width:100%;margin:2px 0 -4px">Module — chọn <b>1 trong ' +
+      S.shop.modules.length + "</b>:</div>";
+  S.shop.modules.forEach((o,i) => {
+    const d = MODULES[o.id];
+    h += '<div class="offer"><div class="module" style="margin:0 auto;min-width:0">' +
+      '<div class="mglyph" style="font-size:34px">' + d.glyph + '</div>' +
+      '<div class="mname">' + d.name + "<br>" + d.en + "</div></div>" +
+      '<div class="desc">' + d.desc + "</div>" +
+      (o.sold ? '<div class="sold">ĐÃ GẮN ✓</div>'
+        : S.shop.modulePicked ? '<div class="sold">ĐÃ CHỌN MODULE KHÁC</div>'
+        : '<div class="price">🪙' + d.price + '</div><button class="buybtn" data-buymodule="' + i + '"' +
+          (S.money < d.price ? " disabled" : "") + ">Gắn module</button>") + "</div>";
+  });
+  if (S.shop.voucher){
+    const d = VOUCHERS[S.shop.voucher.id];
+    h += '<div class="offer"><div class="module" style="margin:0 auto;min-width:0;border-color:#7db9f0">' +
+      '<div class="mglyph" style="font-size:30px;color:#a8d4ff">' + d.glyph + '</div>' +
+      '<div class="mname">PHIẾU ' + d.name + "</div></div>" +
+      '<div class="desc">' + d.desc + "</div>" +
+      (S.shop.voucher.sold ? '<div class="sold">ĐÃ MUA ✓</div>'
+        : '<div class="price">🪙' + d.price + '</div><button class="buybtn" id="buyVoucher"' +
+          (S.money < d.price ? " disabled" : "") + ">Mua phiếu</button>") + "</div>";
+  }
+  h += "</div>" +
+    '<div class="panelbtns" style="margin-top:4px">' +
+    '<button class="bigbtn" id="svcPip"' + (S.money < 3 ? " disabled" : "") + ">🔋 +1● cho 1 chip · 🪙3</button>" +
+    '<button class="bigbtn" id="svcRemove"' + (S.money < 3 || S.deck.length <= 12 ? " disabled" : "") +
+      ">🗑 Bỏ 1 chip rác · 🪙3</button>" +
+    '<button class="bigbtn" id="svcPack"' + (S.money < 5 || S.shop.packUsed ? " disabled" : "") +
+      ">🎁 Gói chip chọn 1/3 · 🪙5</button>" +
+    '<button class="bigbtn" id="svcReroll"' + (S.money < 1 ? " disabled" : "") + ">🎲 Đổi hàng · 🪙1</button>" +
+    "</div>" +
+    (S.shopMode === "pip" ? '<div class="sub2" style="margin-top:10px">👇 Chạm chip trong bộ bài để +1● (tối đa 5●)</div>'
+      : S.shopMode === "remove" ? '<div class="sub2" style="margin-top:10px">👇 Chạm chip muốn bỏ khỏi bộ bài</div>'
+      : '<div class="sub2" style="margin-top:10px">Bộ bài của bạn (' + S.deck.length + " chip):</div>") +
+    deckListHTML(!!S.shopMode) +
+    '<div class="panelbtns"><button class="bigbtn" id="leaveShop" style="font-size:20px">▶ Màn ' +
+    (S.stage + 1) + "</button></div>";
+  showPanel(h);
+  $("panel").querySelectorAll("[data-buychip]").forEach(btn =>
+    btn.addEventListener("click", () => {
+      const o = S.shop.chips[+btn.dataset.buychip], price = chipPrice(o);
+      if (o.sold || S.money < price) return;
+      S.money -= price; o.sold = true; S.deck.push(mkChip(o.type, null, o.ed));
+      noteSeenTypes([o.type]);
+      sfx.coin(); renderShop(); renderMeta();
+    }));
+  $("panel").querySelectorAll("[data-buymodule]").forEach(btn =>
+    btn.addEventListener("click", () => {
+      const o = S.shop.modules[+btn.dataset.buymodule], d = MODULES[o.id];
+      if (o.sold || S.shop.modulePicked || S.money < d.price) return;
+      S.money -= d.price; o.sold = true; S.shop.modulePicked = true;
+      S.modules.push(o.id);
+      sfx.coin(); renderShop(); renderMeta(); renderModules();
+    }));
+  const bv = $("buyVoucher");
+  if (bv) bv.addEventListener("click", () => {
+    const d = VOUCHERS[S.shop.voucher.id];
+    if (S.shop.voucher.sold || S.money < d.price) return;
+    S.money -= d.price; S.shop.voucher.sold = true; S.vouchers.push(S.shop.voucher.id);
+    sfx.coin(); renderShop(); renderMeta(); renderTicks();
+  });
+  $("svcPack").addEventListener("click", openPack);
+  $("svcPip").addEventListener("click", () => { S.shopMode = S.shopMode === "pip" ? null : "pip"; renderShop(); });
+  $("svcRemove").addEventListener("click", () => { S.shopMode = S.shopMode === "remove" ? null : "remove"; renderShop(); });
+  $("svcReroll").addEventListener("click", () => {
+    if (S.money < 1) return;
+    S.money -= 1; genShop(); tone(520,0.08,"triangle",0.07); renderShop(); renderMeta();
+  });
+  if (S.shopMode){
+    $("panel").querySelectorAll("[data-deckidx]").forEach(el =>
+      el.addEventListener("click", () => {
+        const i = +el.dataset.deckidx;
+        if (S.shopMode === "pip"){
+          if (S.money < 3 || S.deck[i].pipsMax >= 5){ tone(140,0.15,"sawtooth",0.05); return; }
+          S.money -= 3; S.deck[i].pipsMax++; S.deck[i].pips = S.deck[i].pipsMax;
+        } else {
+          if (S.money < 3 || S.deck.length <= 12) return;
+          S.money -= 3; S.deck.splice(i, 1);
+        }
+        S.shopMode = null; sfx.coin(); renderShop(); renderMeta();
+      }));
+  }
+  $("leaveShop").addEventListener("click", () => {
+    S.firstShop = false;
+    S.stage++; S.stageScore = 0; S.runsLeft = runsPerStage();
+    closePanel(); newHand(); stageBanner();
+  });
+}
+
+function openPack(){
+  if (S.money < 5 || S.shop.packUsed) return;
+  S.money -= 5; S.shop.packUsed = true;
+  const offers = [0,1,2].map(() => ({type: randomShopChip(), ed: rollEdition(0.3)}));
+  let h = "<h2>🎁 GÓI CHIP</h2>" +
+    '<div class="sub2">Chọn <b>1</b> chip vào bộ bài — hoặc bỏ qua cả gói (không hoàn tiền).<br>' +
+    "Nhớ: thêm chip là pha loãng bộ bài; đôi khi không lấy mới là nước hay.</div>" +
+    '<div class="shopgrid">';
+  offers.forEach((o,i) => {
+    const d = CHIP_TYPES[o.type];
+    h += '<div class="offer">' + chipHTML(mkChip(o.type, null, o.ed), "pack", i) +
+      '<div class="desc">' + d.desc +
+      (o.ed ? "<br><b>" + EDITIONS[o.ed].tag + " " + EDITIONS[o.ed].name + "</b>: " +
+        EDITIONS[o.ed].desc : "") + "</div>" +
+      '<button class="buybtn" data-pickpack="' + i + '">Lấy chip này</button></div>';
+  });
+  h += '</div><div class="panelbtns"><button class="bigbtn" id="packSkip">Bỏ qua gói</button></div>';
+  showPanel(h);
+  $("panel").querySelectorAll("[data-pickpack]").forEach(btn =>
+    btn.addEventListener("click", () => {
+      const o = offers[+btn.dataset.pickpack];
+      S.deck.push(mkChip(o.type, null, o.ed));
+      noteSeenTypes([o.type]);
+      sfx.coin(); renderShop(); renderMeta();
+    }));
+  $("packSkip").addEventListener("click", () => { renderShop(); renderMeta(); });
+}
+
+/* ================= TRỢ GIÚP / BỘ BÀI / NÚT PHỤ ================= */
+function openHelp(){
+  if (S.running) return;
+  const legend = Object.keys(CHIP_TYPES).map(t => {
+    const d = CHIP_TYPES[t];
+    return '<div class="li"><span class="lg">' + d.glyph + "</span> " + d.label +
+      "<br>" + d.desc + " · " + "●".repeat(d.pips) + "</div>";
+  }).join("");
+  const mods = Object.keys(MODULES).map(id => {
+    const d = MODULES[id], owned = S.modules.indexOf(id) >= 0;
+    return '<div class="li"><span class="lg">' + d.glyph + "</span> " + d.name +
+      (owned ? " ✓" : "") + "<br>" + d.desc + "</div>";
+  }).join("");
+  showPanel("<h2>LOOPBACK — cách chơi</h2>" +
+    '<div class="sub2">Xếp chip lên ray → bấm <b>RUN</b> → Đầu Đọc quét trái→phải.<br>' +
+    "Điểm = <b>CỘNG × NHÂN</b> (khởi đầu 10 × 1). Mỗi lượt tối đa <b>14 nhịp</b> kích hoạt.<br>" +
+    "Chip cháy 1● mỗi lần bị chạm; hết đèn thì tắt — nhưng ≡ vẫn copy được xác của nó.<br>" +
+    "Bí quyết: xếp <b>≡ ↻ ←2</b> sát nhau ở cuối ray để vòng lặp tự nuôi nhau.</div>" +
+    '<div class="legend">' + legend + "</div>" +
+    '<div class="sub2"><b>Edition</b> (chip ở quầy đôi khi có): ✦BẠC +10 CỘNG · 🌈CẦU VỒNG +2 NHÂN · ' +
+    '✨MẠ VÀNG +🪙1 — mỗi lần chip đó kích hoạt.<br>' +
+    '<b>Phiếu</b> ở quầy là nâng cấp vĩnh viễn: +2 nhịp / +1 đổi tay / bốc +1 chip / +1 lượt mỗi màn.<br>' +
+    '<b>Gói chip</b> 🪙5: xem 3 chip, chọn 1 (hoặc bỏ qua). Qua màn 9 mở <b>♾ Vô tận</b>.</div>' +
+    '<div class="sub2"><b>Module</b> (chọn 1 trong 2 ở quầy, tối đa 5) — bẻ luật của máy:</div>' +
+    '<div class="legend">' + mods + "</div>" +
+    '<div class="panelbtns"><button class="bigbtn" id="helpClose">Đóng</button>' +
+    '<button class="bigbtn" id="helpReplay">🎓 Học lại hướng dẫn</button></div>' +
+    '<div class="sub2" style="margin-top:8px;font-size:13px">Học lại sẽ bắt đầu ván mới sau hướng dẫn.</div>');
+  $("helpClose").addEventListener("click", closePanel);
+  $("helpReplay").addEventListener("click", () => { closePanel(); setupBeat(1); });
+}
+function openDeck(){
+  if (S.running || S.mode === "tutorial") return;
+  showPanel("<h2>🂡 Bộ bài (" + S.deck.length + " chip)</h2>" +
+    '<div class="sub2">Mỗi lượt bốc ' + drawCount() + " chip ngẫu nhiên từ bộ này, ray " +
+    slotsNow() + " khe.</div>" + deckListHTML(false) +
+    '<div class="sub2" id="deckInfo">Chạm 1 chip để xem nó làm gì.</div>' +
+    (S.modules.length ? '<div class="sub2">Module đang gắn: ' +
+      S.modules.map(id => MODULES[id].glyph + " " + MODULES[id].name).join(" · ") + "</div>" : "") +
+    '<div class="panelbtns"><button class="bigbtn" id="deckClose">Đóng</button></div>');
+  $("panel").querySelectorAll("[data-type]").forEach(el =>
+    el.addEventListener("click", () => {
+      const d = CHIP_TYPES[el.dataset.type], ed = el.dataset.ed;
+      $("deckInfo").innerHTML = "<b>" + d.glyph + " " + d.label + "</b> — " + d.desc +
+        (ed ? " · <b>" + EDITIONS[ed].tag + " " + EDITIONS[ed].name + "</b>: " + EDITIONS[ed].desc : "");
+    }));
+  $("deckClose").addEventListener("click", closePanel);
+}
+$("helpBtn").addEventListener("click", openHelp);
+$("deckBtn").addEventListener("click", openDeck);
+$("restartBtn").addEventListener("click", () => {
+  if (S.running) return;
+  showPanel("<h2>↺ Ván mới?</h2>" +
+    '<div class="sub2">Bỏ ván hiện tại, bắt đầu lại từ màn 1 với bộ bài gốc.</div>' +
+    '<div class="panelbtns"><button class="bigbtn" id="restartYes">Chơi lại</button>' +
+    '<button class="bigbtn" id="restartNo">Thôi</button></div>');
+  $("restartYes").addEventListener("click", startGame);
+  $("restartNo").addEventListener("click", closePanel);
+});
+function renderMute(){ $("muteBtn").textContent = S.muted ? "🔇" : "🔊"; }
+$("muteBtn").addEventListener("click", () => {
+  S.muted = !S.muted;
+  try { localStorage.setItem("loopback_muted", S.muted ? "1" : "0"); } catch(e){}
+  renderMute(); if (!S.muted) sfx.coin();
+});
+
+/* ================= KHỞI ĐỘNG ================= */
+renderMute();
+let seen = false;
+try { seen = localStorage.getItem("loopback_seen") === "1"; } catch(e){}
+if (seen) startGame(); else setupBeat(1);
+
+
+
+
+</script>
+</body>
 </html>
