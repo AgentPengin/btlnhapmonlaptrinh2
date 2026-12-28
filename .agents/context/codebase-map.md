@@ -1,0 +1,12 @@
+# Codebase map
+- `src/core/rng.ts` mulberry32 + scripted RNG
+- `src/core/types.ts` constants, ids, Seat/GameState, wrapIndex
+- `src/core/events.ts` GameEvent union + EventCollector
+- `src/core/defs.ts` SpinCtx, hook + registry definition types
+- `src/core/state.ts` createGameState, effectiveMax, drunkRatio/Zone
+- `src/core/spin.ts` preview + executeSpin (pass/land/bounce/blackout/score)
+- `src/core/setup.ts` swapSeats/Snacks, reorderRelics, useConsumable
+- `src/core/stage.ts` startStage, advanceStage (persistent drunkness)
+- `src/data/*.ts` guests, snacks, relics, consumables, bosses, stages, index
+- `tests/core/spin.test.ts` mechanics + 7,560 example
+- `tests/core/setup.test.ts` setup-phase actions
