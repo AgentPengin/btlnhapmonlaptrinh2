@@ -6,6 +6,7 @@ import {
 } from '../core/index.ts';
 import { DEFAULT_GUEST_ORDER, DEFAULT_REGISTRIES } from '../data/index.ts';
 import { Sfx } from '../audio/sfx.ts';
+import { Tutorial } from './tutorial.ts';
 import { seatAngle, seatAtPoint, seatPos } from './geometry.ts';
 import { replayEvents } from './replay.ts';
 import { computeLayout, renderScene, SNACK_GLYPH, type VisualState } from './render.ts';
@@ -16,11 +17,11 @@ function freshRun(seed: number): GameState {
   const state = createGameState({
     seed,
     guestOrder: DEFAULT_GUEST_ORDER,
-    snacks: ['lac_rang', null, 'xien_nuong', null, null, 'chanh_muoi', null, null],
+    snacks: ['lac_rang', null, 'xien_nuong', 'xien_nuong', null, 'chanh_muoi', null, null],
     relics: ['do_khui_bia'],
     credits: 4,
     // The table has been drinking a while before you sit down.
-    drunk: [45, 60, 70, 65, 40, 55, 35, 45],
+    drunk: [45, 55, 70, 75, 40, 55, 35, 45],
   }, R);
   startStage(state, R);
   return state;
@@ -37,12 +38,14 @@ export function mountApp(root: HTMLElement): void {
     <div class="hud hud-consumables" id="consumables"></div>
     <div id="toast"></div>
     <div class="hud hud-spin">
+      <button id="help" title="Học lại cách chơi">?</button>
       <button id="mute" title="Bật/tắt tiếng">🔊</button>
       <button id="direction" title="Đảo chiều quay">↻</button>
       <div id="gauge" title="Kéo kim lấy lực, thả để quay">
         <div class="gauge-face"><div id="needle"></div><span>SPIN</span></div>
       </div>
     </div>
+    <div id="theatre"><span class="theatre-base">0</span><span class="theatre-x">×</span><span class="theatre-mult">1</span></div>
     <div id="tooltip"></div>
     <div id="overlay" class="hidden"></div>
     <div id="hint">Kéo khách/mồi để đổi chỗ · Kéo đồng hồ SPIN rồi thả để quay chai</div>`;
@@ -69,12 +72,26 @@ export function mountApp(root: HTMLElement): void {
     muteBtn.textContent = sfx.muted ? '🔇' : '🔊';
   });
   root.addEventListener('pointerdown', () => sfx.unlock(), { once: false });
+  const theatre = root.querySelector<HTMLElement>('#theatre')!;
+  const theatreBase = theatre.querySelector<HTMLElement>('.theatre-base')!;
+  const theatreMult = theatre.querySelector<HTMLElement>('.theatre-mult')!;
+  const tutorial = new Tutorial(root, () => updateHud());
+  root.querySelector<HTMLButtonElement>('#help')!.addEventListener('click', () => {
+    seed = Math.floor(Date.now() % 1_000_000);
+    state = freshRun(seed);
+    rng = createSeededRng(seed);
+    power = 2;
+    visual.bottleAngle = seatAngle(state.bottleSeat);
+    syncVisualSeats();
+    tutorial.restart();
+    updateHud();
+  });
 
   let seed = Math.floor(Date.now() % 1_000_000);
   let state = freshRun(seed);
   let rng = createSeededRng(seed);
   let direction: Direction = 'CW';
-  let power = 5;
+  let power = 2;
   let busy = false;
   let shop: ShopState | null = null;
   let placing: { kind: 'SNACK' | 'GUEST'; id: SnackId | GuestId } | null = null;
@@ -249,6 +266,7 @@ export function mountApp(root: HTMLElement): void {
   }
 
   function openShop(): void {
+    tutorial.notify('shopOpened');
     state.runPhase = 'SHOP';
     shop = generateShop(state, R, rng);
     renderShop();
@@ -313,11 +331,33 @@ export function mountApp(root: HTMLElement): void {
 
   async function doSpin(): Promise<void> {
     if (busy || state.stageStatus !== 'PLAYING' || state.turnsLeft <= 0) return;
+    if (!tutorial.canSpin) return;
     busy = true;
     visual.previewSeats = null;
     tooltip.style.opacity = '0';
     const result = executeSpin(state, R, rng, power, direction);
-    await replayEvents(result.events, visual, () => {}, (event) => sfx.playEvent(event));
+    let theatreBaseValue = 0;
+    let theatreAdd = 0;
+    let theatreX = 1;
+    theatre.classList.add('show');
+    theatreBase.textContent = '0';
+    theatreMult.textContent = String(state.baseMult);
+    await replayEvents(result.events, visual, () => {}, (event) => {
+      sfx.playEvent(event);
+      if (event.type === 'SCORE_POPUP') {
+        if (event.kind === 'ADD_BASE') theatreBaseValue += event.amount;
+        else if (event.kind === 'ADD_MULT') theatreAdd += event.amount;
+        else theatreX *= event.amount;
+        theatreBase.textContent = String(theatreBaseValue);
+        theatreMult.textContent = String(Math.round((state.baseMult + theatreAdd) * theatreX * 10) / 10);
+        theatre.classList.remove('pop');
+        void theatre.offsetWidth;
+        theatre.classList.add('pop');
+      }
+      if (event.type === 'SCORE_LOST') theatre.classList.add('lost');
+    });
+    window.setTimeout(() => theatre.classList.remove('show', 'lost'), 1300);
+    tutorial.notify('spinDone');
     syncVisualSeats();
     busy = false;
     updateHud();
@@ -344,7 +384,7 @@ export function mountApp(root: HTMLElement): void {
   };
   requestAnimationFrame(loop);
   updateHud();
-  bossTelegraph();
+  if (!tutorial.early) bossTelegraph();
 
   // --- Drag guests / snacks to swap ---
   let dragStart: { x: number; y: number } | null = null;
@@ -369,7 +409,7 @@ export function mountApp(root: HTMLElement): void {
       }
       return;
     }
-    if (busy || state.stageStatus !== 'PLAYING') return;
+    if (busy || state.stageStatus !== 'PLAYING' || !tutorial.canDrag) return;
     const layout = computeLayout(width, height);
     const point = { x: event.clientX, y: event.clientY };
     const guestSeat = seatAtPoint(layout.cx, layout.cy, layout.seatR, point, 62 * layout.guestScale);
@@ -428,6 +468,7 @@ export function mountApp(root: HTMLElement): void {
     if (target !== null && target !== visual.dragSeat) {
       if (visual.dragKind === 'guest') swapSeats(state, visual.dragSeat, target);
       else swapSnacks(state, visual.dragSeat, target);
+      tutorial.notify('swapDone');
       syncVisualSeats();
       updateHud();
     }
